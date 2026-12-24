@@ -1,0 +1,39 @@
+name: Daily update
+
+# Cron is in UTC: 09:17 and 21:17 in Spain in winter, one hour later in summer.
+# Morning: yesterday's generation. Evening: tomorrow's prices. GitHub may start it later.
+on:
+  schedule:
+    - cron: "17 8 * * *"
+    - cron: "17 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - run: uv run pytest -q
+      - run: uv run python -m energia.daily
+      - name: Commit only if there is new data
+        run: |
+          git add resumen/diario.csv
+          if git diff --cached --quiet; then
+            echo "No new data"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update daily summary ($(TZ=Europe/Madrid date '+%Y-%m-%d %H:%M'))"
+          git pull --rebase origin main
+          git push origin HEAD:main

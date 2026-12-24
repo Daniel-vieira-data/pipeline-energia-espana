@@ -1,5 +1,8 @@
 # Pipeline de energía de España
 
+[![CI](https://github.com/Daniel-vieira-data/pipeline-energia-espana/actions/workflows/ci.yml/badge.svg)](https://github.com/Daniel-vieira-data/pipeline-energia-espana/actions/workflows/ci.yml)
+[![Daily update](https://github.com/Daniel-vieira-data/pipeline-energia-espana/actions/workflows/daily.yml/badge.svg)](https://github.com/Daniel-vieira-data/pipeline-energia-espana/actions/workflows/daily.yml)
+
 Pipeline que descarga los precios de la electricidad y la generación por tecnología desde la [API pública de Red Eléctrica](https://www.ree.es/es/datos/apidatos), los limpia, comprueba su calidad y los deja en un modelo en estrella listo para analizar.
 
 **Tecnologías:** Python 3.12, SQL, DuckDB, pytest, GitHub Actions, uv
@@ -32,6 +35,19 @@ uv run pytest
 
 El resultado queda en `data/energia.duckdb`.
 
+## Actualización automática
+
+GitHub Actions ejecuta el pipeline dos veces al día y actualiza [resumen/diario.csv](resumen/diario.csv), con una fila por día.
+
+| Hora en España (invierno) | Qué dato nuevo busca |
+|---|---|
+| 09:17 | Generación del día anterior |
+| 21:17 | Precios del día siguiente |
+
+El commit lo firma `github-actions[bot]` y solo se hace si hay datos nuevos o corregidos y todos los controles pasan. Una celda vacía significa que el dato aún no se ha publicado, no que valga cero.
+
+Para lanzarlo a mano: `uv run python -m energia.daily`.
+
 ## Modelo de datos
 
 | Tabla | Una fila por |
@@ -51,4 +67,4 @@ El resultado queda en `data/energia.duckdb`.
 
 ## Limitaciones
 
-Cada ejecución reconstruye las tablas completas, y se lanza a mano. Con más volumen, lo siguiente sería una carga incremental y un orquestador.
+La ejecución diaria descarga el mes anterior y el actual, y reconstruye las tablas con ellos. El histórico largo solo se conserva resumido por día. GitHub Actions puede empezar con retraso; con más pasos y dependencias, lo siguiente sería un orquestador como Airflow.
