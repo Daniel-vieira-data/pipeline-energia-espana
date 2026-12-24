@@ -1,8 +1,11 @@
-"""Ejecución diaria: descarga lo reciente, pasa los controles y actualiza resumen/diario.csv."""
+"""Ejecución diaria: descarga lo reciente, crea las tablas con dbt y actualiza resumen/diario.csv."""
 
 import argparse
 import csv
 import logging
+import os
+import subprocess
+import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -11,9 +14,9 @@ import duckdb
 import requests
 
 from energia.extract import DATASETS, extract_month, months_between
-from energia.pipeline import run
 
 SQL_DIR = Path(__file__).parent / "sql"
+DBT_DIR = Path(__file__).parents[2] / "dbt"
 log = logging.getLogger("energia")
 
 
@@ -39,6 +42,23 @@ def extract_recent(today: date, raw_dir: Path) -> None:
                 if not may_be_empty(month, today):
                     raise
                 log.warning("Sin datos todavía de %s en %s: %s", dataset, month, error)
+
+
+def build_tables(data_dir: Path) -> None:
+    """Crea las tablas con dbt en una base nueva, que solo sustituye a la anterior si todo pasa."""
+    database = data_dir.resolve() / "energia.duckdb"
+    new = database.with_name("energia_nueva.duckdb")
+    new.unlink(missing_ok=True)
+    env = os.environ | {
+        "ENERGIA_RAW_DIR": (data_dir.resolve() / "raw").as_posix(),
+        "ENERGIA_DBT_DB": new.as_posix(),
+        "DBT_SEND_ANONYMOUS_USAGE_STATS": "false",
+        "PYTHONUTF8": "1",
+    }
+    command = [sys.executable, "-c", "from dbt.cli.main import cli; cli()", "build"]
+    command += ["--project-dir", str(DBT_DIR), "--profiles-dir", str(DBT_DIR)]
+    subprocess.run(command, check=True, env=env)  # si dbt falla, lanza un error y para aquí
+    new.replace(database)
 
 
 def update_summary(con: duckdb.DuckDBPyConnection, target: Path) -> int:
@@ -78,8 +98,7 @@ def main() -> None:
 
     today = datetime.now(ZoneInfo("Europe/Madrid")).date()
     extract_recent(today, args.data_dir / "raw")
-    months = recent_months(today)
-    run(months[0], months[-1], args.data_dir, skip_extract=True)  # si un control falla, para aquí
+    build_tables(args.data_dir)
     with duckdb.connect(str(args.data_dir / "energia.duckdb"), read_only=True) as con:
         log.info("Resumen: %d días nuevos o corregidos", update_summary(con, args.output))
 
