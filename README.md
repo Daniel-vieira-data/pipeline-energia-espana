@@ -5,6 +5,10 @@
 
 Pipeline que descarga los precios de la electricidad y la generación por tecnología desde la [API pública de Red Eléctrica](https://www.ree.es/es/datos/apidatos), los limpia, comprueba su calidad y los deja en un modelo en estrella listo para analizar.
 
+**[Ver la página: ¿a qué hora es más barata la luz?](https://daniel-vieira-data.github.io/pipeline-energia-espana/)**
+
+![Página con el precio de la luz por horas](docs/img/site_top.png)
+
 **Tecnologías:** Python 3.12, SQL, DuckDB, pytest, GitHub Actions, uv
 
 ```mermaid
@@ -46,7 +50,9 @@ GitHub Actions ejecuta el pipeline dos veces al día y actualiza [resumen/diario
 
 El commit lo firma `github-actions[bot]` y solo se hace si hay datos nuevos o corregidos y todos los controles pasan. Una celda vacía significa que el dato aún no se ha publicado, no que valga cero.
 
-Para lanzarlo a mano: `uv run python -m energia.daily`.
+Después se publica la página con esos datos. Una hora es barata o cara si se aparta más de un 20 % de la media de ese día; es una regla propia, no oficial.
+
+Para lanzarlo a mano: `uv run python -m energia.daily` y `uv run python -m energia.site`.
 
 ## Modelo de datos
 
