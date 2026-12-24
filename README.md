@@ -54,6 +54,14 @@ Después se publica la página con esos datos. Una hora es barata o cara si se a
 
 Para lanzarlo a mano: `uv run python -m energia.daily` y `uv run python -m energia.site`.
 
+## Migración a dbt (en curso)
+
+La carpeta [dbt/](dbt) crea las mismas tablas silver y gold con dbt, con 18 pruebas de datos. De momento corre en paralelo: la actualización diaria sigue usando el SQL de `src/energia/sql` hasta que se haga el cambio. Una prueba en CI exige que las dos versiones den las mismas tablas (precios comparados con 6 decimales).
+
+```bash
+uv run dbt build --project-dir dbt --profiles-dir dbt
+```
+
 ## Modelo de datos
 
 | Tabla | Una fila por |
