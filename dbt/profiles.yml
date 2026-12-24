@@ -1,0 +1,9 @@
+energia:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('ENERGIA_DBT_DB', '../data/energia_dbt.duckdb') }}"
+      threads: 4
+      settings:
+        TimeZone: Europe/Madrid   # el día empieza a medianoche en España, no en UTC

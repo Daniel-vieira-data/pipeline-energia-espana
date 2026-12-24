@@ -1,0 +1,43 @@
+version: 2
+models:
+  - name: dim_tecnologia
+    description: Una fila por tecnología de generación.
+    columns:
+      - name: tecnologia_id
+        data_tests: [unique, not_null]
+      - name: es_renovable
+        description: Clasificación de Red Eléctrica, no propia.
+        data_tests: [not_null]
+  - name: dim_fecha
+    description: Una fila por día con precio o generación.
+    columns:
+      - name: fecha
+        data_tests: [unique, not_null]
+  - name: fact_generacion_diaria
+    description: Una fila por tecnología y día, en MWh.
+    data_tests:
+      - grano_unico:
+          arguments: {columnas: [tecnologia_id, fecha]}
+    columns:
+      - name: generacion_mwh
+        data_tests: [not_null]
+      - name: tecnologia_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_tecnologia'), field: tecnologia_id}
+      - name: fecha
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_fecha'), field: fecha}
+  - name: fact_precio_horario
+    description: Una fila por mercado y hora, en €/MWh. Puede ser negativo.
+    data_tests:
+      - grano_unico:
+          arguments: {columnas: [mercado, hora_inicio]}
+    columns:
+      - name: precio_eur_mwh
+        data_tests: [not_null]
+      - name: fecha
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_fecha'), field: fecha}

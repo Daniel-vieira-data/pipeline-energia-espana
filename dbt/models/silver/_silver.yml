@@ -1,0 +1,19 @@
+version: 2
+models:
+  - name: precios
+    description: Precios de la API de Red Eléctrica, ya planos y sin duplicados.
+    data_tests:
+      - grano_unico:
+          arguments: {columnas: [mercado, instante]}
+    columns:
+      - name: mercado
+        description: pvpc es la tarifa regulada de los hogares; spot, el mercado mayorista.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [pvpc, spot]}
+  - name: generacion
+    description: Generación diaria por tecnología, con la fila del total que publica REE.
+    data_tests:
+      - grano_unico:
+          arguments: {columnas: [tecnologia_id, fecha]}
