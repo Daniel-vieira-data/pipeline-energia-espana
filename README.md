@@ -1,0 +1,54 @@
+# Pipeline de energía de España
+
+Pipeline que descarga los precios de la electricidad y la generación por tecnología desde la [API pública de Red Eléctrica](https://www.ree.es/es/datos/apidatos), los limpia, comprueba su calidad y los deja en un modelo en estrella listo para analizar.
+
+**Tecnologías:** Python 3.12, SQL, DuckDB, pytest, GitHub Actions, uv
+
+```mermaid
+flowchart LR
+    API[API de REE] -->|Python| B[Bronze<br/>JSON original]
+    B -->|SQL| S[Silver<br/>tablas limpias]
+    S -->|SQL| G[Gold<br/>modelo en estrella]
+    G --> Q{Controles<br/>de calidad}
+    Q -->|bien| C[Se guardan los cambios]
+    Q -->|mal| R[Se deshacen]
+```
+
+## Qué dicen los datos (diciembre de 2025 a noviembre de 2026)
+
+- El 55,7 % de la electricidad generada fue renovable.
+- La hora más barata de la tarifa regulada (PVPC) fue de media la de las 14:00, a 75 €/MWh. La más cara, la de las 21:00, a 260 €/MWh.
+- Los días con más proporción de renovables tuvieron precios de mercado más bajos (correlación de -0,75).
+
+## Cómo ejecutarlo
+
+Necesitas [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+uv run energia --start 2025-12 --end 2026-11
+uv run pytest
+```
+
+El resultado queda en `data/energia.duckdb`.
+
+## Modelo de datos
+
+| Tabla | Una fila por |
+|---|---|
+| `gold.fact_precio_horario` | mercado y hora |
+| `gold.fact_generacion_diaria` | tecnología y día |
+| `gold.dim_tecnologia` | tecnología, con indicador de renovable |
+| `gold.dim_fecha` | día, con año, mes y fin de semana |
+
+## Decisiones técnicas
+
+- **Se guarda el JSON original.** Permite rehacer las transformaciones sin volver a llamar a la API.
+- **Se puede ejecutar varias veces sin duplicar datos.** Cada mes sobrescribe su propio fichero y las tablas se reconstruyen.
+- **Los datos malos no llegan a gold.** La transformación y los controles van en una transacción: si algo falla, se conserva la versión anterior.
+- **Cambio de hora.** En octubre las 02:00 ocurren dos veces y `date_trunc` las unía en una sola hora. Se agrupa por tiempo absoluto, y un control compara las horas de cada día con las que debería tener (23, 24 o 25).
+- **DuckDB en lugar de Spark.** Son unas decenas de miles de filas: caben en un portátil y un clúster solo añadiría complejidad.
+
+## Limitaciones
+
+Cada ejecución reconstruye las tablas completas, y se lanza a mano. Con más volumen, lo siguiente sería una carga incremental y un orquestador.
