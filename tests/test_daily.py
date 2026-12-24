@@ -1,10 +1,12 @@
 """Tests de la ejecución diaria, sin internet."""
 
+import subprocess
 from datetime import date
 
 import duckdb
 import pytest
 import requests
+from test_pipeline import raw_dir  # noqa: F401  (los mismos datos inventados)
 
 from energia import daily
 
@@ -38,7 +40,7 @@ def test_el_ultimo_dia_del_mes_pide_tambien_el_siguiente():
 
 
 def test_un_fallo_solo_se_tolera_en_un_mes_recien_empezado(monkeypatch, tmp_path):
-    def fails_in_january(dataset, month, raw_dir):
+    def fails_in_january(dataset, month, folder):
         if month == "2027-01":
             raise requests.HTTPError("502")
 
@@ -65,3 +67,20 @@ def test_repetir_no_cambia_nada_y_conserva_el_historico(con, tmp_path):
     con.execute("DELETE FROM gold.fact_precio_horario WHERE fecha = '2026-01-01'")
     assert daily.update_summary(con, target) == 0
     assert target.read_text(encoding="utf-8") == before
+
+
+def test_con_datos_malos_no_se_actualiza_nada(raw_dir, tmp_path, monkeypatch):  # noqa: F811
+    output = tmp_path / "diario.csv"
+    database = tmp_path / "energia.duckdb"
+    monkeypatch.setattr(daily, "extract_recent", lambda today, folder: None)  # sin internet
+    monkeypatch.setattr(
+        "sys.argv", ["daily", "--data-dir", str(tmp_path), "--output", str(output)]
+    )
+    daily.main()
+    before = output.read_bytes(), database.read_bytes()
+
+    for file in (raw_dir / "generacion").glob("*.json"):
+        file.write_text(file.read_text(encoding="utf-8").replace("60", "999"), encoding="utf-8")
+    with pytest.raises(subprocess.CalledProcessError):
+        daily.main()
+    assert (output.read_bytes(), database.read_bytes()) == before
