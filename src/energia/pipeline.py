@@ -1,49 +1,43 @@
-"""Punto de entrada: ejecuta extract -> transform -> controles de calidad."""
+"""Punto de entrada: descarga los datos y crea las tablas con dbt."""
 
 import argparse
 import logging
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import duckdb
 
 from energia.extract import extract
 
-SQL_DIR = Path(__file__).parent / "sql"
+DBT_DIR = Path(__file__).parents[2] / "dbt"
 log = logging.getLogger("energia")
 
 
-def transform(con: duckdb.DuckDBPyConnection, raw_dir: Path) -> None:
-    """Ejecuta los .sql en orden: silver (limpio) y después gold (modelo en estrella)."""
-    con.execute("SET TimeZone = 'Europe/Madrid'")
-    con.execute(f"SET VARIABLE raw_dir = '{raw_dir.as_posix()}'")
-    for name in ("silver.sql", "gold.sql"):
-        con.execute((SQL_DIR / name).read_text(encoding="utf-8"))
-
-
-def check_quality(con: duckdb.DuckDBPyConnection) -> None:
-    """Cada control es una consulta que cuenta filas malas. Si hay alguna, el pipeline falla."""
-    rows = con.execute((SQL_DIR / "quality.sql").read_text(encoding="utf-8")).fetchall()
-    failures = [f"{name}: {bad} filas" for name, bad in rows if bad > 0]
-    if failures:
-        raise ValueError("Controles de calidad fallidos -> " + "; ".join(failures))
-    log.info("Calidad: %d controles superados", len(rows))
+def build_tables(data_dir: Path) -> None:
+    """Crea las tablas con dbt en una base nueva, que solo sustituye a la anterior si todo pasa."""
+    database = data_dir.resolve() / "energia.duckdb"
+    new = database.with_name("energia_nueva.duckdb")
+    new.unlink(missing_ok=True)
+    env = os.environ | {
+        "ENERGIA_RAW_DIR": (data_dir.resolve() / "raw").as_posix(),
+        "ENERGIA_DBT_DB": new.as_posix(),
+        "DBT_SEND_ANONYMOUS_USAGE_STATS": "false",
+        "PYTHONUTF8": "1",
+    }
+    command = [sys.executable, "-c", "from dbt.cli.main import cli; cli()", "build"]
+    command += ["--project-dir", str(DBT_DIR), "--profiles-dir", str(DBT_DIR)]
+    subprocess.run(command, check=True, env=env)  # si dbt falla, lanza un error y para aquí
+    new.replace(database)
 
 
 def run(start: str, end: str, data_dir: Path, skip_extract: bool = False) -> None:
-    raw_dir = data_dir / "raw"
     if not skip_extract:
-        files = extract(start, end, raw_dir)
+        files = extract(start, end, data_dir / "raw")
         log.info("Extract: %d ficheros descargados", len(files))
-    with duckdb.connect(str(data_dir / "energia.duckdb")) as con:
-        # Transacción: si falla un control, se deshace todo y quedan los datos buenos de antes.
-        con.begin()
-        try:
-            transform(con, raw_dir)
-            check_quality(con)
-            con.commit()
-        except Exception:
-            con.rollback()
-            raise
+    build_tables(data_dir)
+    with duckdb.connect(str(data_dir / "energia.duckdb"), read_only=True) as con:
         for table in ("fact_precio_horario", "fact_generacion_diaria"):
             count = con.execute(f"SELECT count(*) FROM gold.{table}").fetchone()[0]
             log.info("Gold: %s tiene %d filas", table, count)

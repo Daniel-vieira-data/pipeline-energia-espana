@@ -56,7 +56,7 @@ Para lanzarlo a mano: `uv run python -m energia.daily` y `uv run python -m energ
 
 ## Migración a dbt (en curso)
 
-La carpeta [dbt/](dbt) crea las tablas silver y gold con dbt, con 18 pruebas de datos. La actualización diaria ya usa dbt; `uv run energia` todavía usa el SQL de `src/energia/sql`, hasta que se retire. Una prueba en CI exige que las dos versiones den las mismas tablas (precios comparados con 6 decimales).
+La carpeta [dbt/](dbt) crea las tablas silver y gold con dbt, con 18 pruebas de datos. El SQL anterior, que Python ejecutaba directamente, ya está retirado: antes se comprobó que las dos versiones daban las mismas tablas (precios comparados con 6 decimales).
 
 ```bash
 uv run dbt build --project-dir dbt --profiles-dir dbt
@@ -75,7 +75,7 @@ uv run dbt build --project-dir dbt --profiles-dir dbt
 
 - **Se guarda el JSON original.** Permite rehacer las transformaciones sin volver a llamar a la API.
 - **Se puede ejecutar varias veces sin duplicar datos.** Cada mes sobrescribe su propio fichero y las tablas se reconstruyen.
-- **Los datos malos no llegan a gold.** La actualización diaria crea las tablas en una base nueva que solo sustituye a la anterior si pasan todas las pruebas de dbt; `uv run energia` usa una transacción.
+- **Los datos malos no llegan a gold.** Las tablas se crean en una base nueva, que solo sustituye a la anterior si pasan todas las pruebas de dbt.
 - **Cambio de hora.** En octubre las 02:00 ocurren dos veces y `date_trunc` las unía en una sola hora. Se agrupa por tiempo absoluto, y un control compara las horas de cada día con las que debería tener (23, 24 o 25).
 - **DuckDB en lugar de Spark.** Son unas decenas de miles de filas: caben en un portátil y un clúster solo añadiría complejidad.
 

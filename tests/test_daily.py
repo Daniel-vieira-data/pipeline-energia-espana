@@ -6,7 +6,6 @@ from datetime import date
 import duckdb
 import pytest
 import requests
-from test_pipeline import raw_dir  # noqa: F401  (los mismos datos inventados)
 
 from energia import daily
 
@@ -69,7 +68,7 @@ def test_repetir_no_cambia_nada_y_conserva_el_historico(con, tmp_path):
     assert target.read_text(encoding="utf-8") == before
 
 
-def test_con_datos_malos_no_se_actualiza_nada(raw_dir, tmp_path, monkeypatch):  # noqa: F811
+def test_con_datos_malos_no_se_actualiza_nada(raw_dir, tmp_path, monkeypatch):
     output = tmp_path / "diario.csv"
     database = tmp_path / "energia.duckdb"
     monkeypatch.setattr(daily, "extract_recent", lambda today, folder: None)  # sin internet
