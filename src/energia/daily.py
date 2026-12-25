@@ -78,7 +78,7 @@ def main() -> None:
 
     today = datetime.now(ZoneInfo("Europe/Madrid")).date()
     extract_recent(today, args.data_dir / "raw")
-    build_tables(args.data_dir)
+    build_tables(args.data_dir, today)
     with duckdb.connect(str(args.data_dir / "energia.duckdb"), read_only=True) as con:
         log.info("Resumen: %d días nuevos o corregidos", update_summary(con, args.output))
 
