@@ -9,16 +9,19 @@ Pipeline que descarga los precios de la electricidad y la generación por tecnol
 
 ![Página con el precio de la luz por horas](docs/img/site_top.png)
 
-**Tecnologías:** Python 3.12, SQL, DuckDB, pytest, GitHub Actions, uv
+**Tecnologías:** Python, SQL, dbt, DuckDB, pytest, GitHub Actions, uv
 
 ```mermaid
 flowchart LR
     API[API de REE] -->|Python| B[Bronze<br/>JSON original]
-    B -->|SQL| S[Silver<br/>tablas limpias]
-    S -->|SQL| G[Gold<br/>modelo en estrella]
-    G --> Q{Controles<br/>de calidad}
-    Q -->|bien| C[Se guardan los cambios]
-    Q -->|mal| R[Se deshacen]
+    subgraph dbt[dbt build, en una base nueva]
+        S[Silver<br/>tablas limpias] --> G[Gold<br/>modelo en estrella]
+        G --> Q{18 pruebas<br/>de datos}
+    end
+    B --> S
+    Q -->|pasan| C[Sustituye a la base anterior]
+    Q -->|falla alguna| R[Se conserva la anterior]
+    C --> W[CSV diario y página web]
 ```
 
 ## Qué dicen los datos (diciembre de 2025 a noviembre de 2026)
@@ -37,7 +40,7 @@ uv run energia --start 2025-12 --end 2026-11
 uv run pytest
 ```
 
-El resultado queda en `data/energia.duckdb`.
+`uv run energia` descarga esos meses, y dbt crea y prueba las tablas en `data/energia.duckdb`. Con `--skip-extract` se reutiliza lo ya descargado.
 
 ## Actualización automática
 
@@ -54,14 +57,6 @@ Después se publica la página con esos datos. Una hora es barata o cara si se a
 
 Para lanzarlo a mano: `uv run python -m energia.daily` y `uv run python -m energia.site`.
 
-## Migración a dbt (en curso)
-
-La carpeta [dbt/](dbt) crea las tablas silver y gold con dbt, con 18 pruebas de datos. El SQL anterior, que Python ejecutaba directamente, ya está retirado: antes se comprobó que las dos versiones daban las mismas tablas (precios comparados con 6 decimales).
-
-```bash
-uv run dbt build --project-dir dbt --profiles-dir dbt
-```
-
 ## Modelo de datos
 
 | Tabla | Una fila por |
@@ -75,6 +70,7 @@ uv run dbt build --project-dir dbt --profiles-dir dbt
 
 - **Se guarda el JSON original.** Permite rehacer las transformaciones sin volver a llamar a la API.
 - **Se puede ejecutar varias veces sin duplicar datos.** Cada mes sobrescribe su propio fichero y las tablas se reconstruyen.
+- **dbt para las transformaciones.** Antes, Python ejecutaba varios archivos SQL en un orden escrito a mano. dbt deduce el orden a partir de las referencias entre tablas y guarda las pruebas junto a cada una. El cambio se hizo en paralelo: el SQL anterior se retiró después de comprobar, con 13 meses de datos, que las cuatro tablas gold eran iguales (precios comparados con 6 decimales).
 - **Los datos malos no llegan a gold.** Las tablas se crean en una base nueva, que solo sustituye a la anterior si pasan todas las pruebas de dbt.
 - **Cambio de hora.** En octubre las 02:00 ocurren dos veces y `date_trunc` las unía en una sola hora. Se agrupa por tiempo absoluto, y un control compara las horas de cada día con las que debería tener (23, 24 o 25).
 - **DuckDB en lugar de Spark.** Son unas decenas de miles de filas: caben en un portátil y un clúster solo añadiría complejidad.
