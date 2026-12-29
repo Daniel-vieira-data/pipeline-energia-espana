@@ -117,3 +117,19 @@ def test_con_generacion_de_mas_de_3_dias_no_se_actualiza_nada(
         daily.main()
     assert " FAIL 1 generacion_atrasada" in capfd.readouterr().out
     assert (output.read_bytes(), database.read_bytes()) == before
+
+
+def test_por_pasos_da_lo_mismo_que_de_una_vez(raw_dir, tmp_path, monkeypatch):
+    downloads = []
+    monkeypatch.setattr(daily, "extract_recent", lambda today, folder: downloads.append(folder))
+    fijar_hoy(monkeypatch, date(2026, 1, 2))
+    together, by_steps = tmp_path / "junto.csv", tmp_path / "pasos.csv"
+    command = ["daily", "--data-dir", str(tmp_path), "--output"]
+    monkeypatch.setattr("sys.argv", [*command, str(together)])
+    daily.main()
+    (tmp_path / "energia.duckdb").unlink()
+    for step in daily.STEPS:
+        monkeypatch.setattr("sys.argv", [*command, str(by_steps), "--step", step])
+        daily.main()
+    assert by_steps.read_bytes() == together.read_bytes()
+    assert len(downloads) == 2  # una por ejecución: los otros pasos no descargan

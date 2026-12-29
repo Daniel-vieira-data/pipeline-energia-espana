@@ -14,6 +14,7 @@ from energia.extract import DATASETS, extract_month, months_between
 from energia.pipeline import build_tables
 
 SQL_DIR = Path(__file__).parent / "sql"
+STEPS = ("descargar", "tablas", "resumen")
 log = logging.getLogger("energia")
 
 
@@ -73,14 +74,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Actualización diaria del resumen")
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     parser.add_argument("--output", type=Path, default=Path("resumen/diario.csv"))
+    parser.add_argument("--step", choices=STEPS, help="Hace solo un paso; sin esto, los tres")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
     today = datetime.now(ZoneInfo("Europe/Madrid")).date()
-    extract_recent(today, args.data_dir / "raw")
-    build_tables(args.data_dir, today)
-    with duckdb.connect(str(args.data_dir / "energia.duckdb"), read_only=True) as con:
-        log.info("Resumen: %d días nuevos o corregidos", update_summary(con, args.output))
+    steps = [args.step] if args.step else STEPS
+    if "descargar" in steps:
+        extract_recent(today, args.data_dir / "raw")
+    if "tablas" in steps:
+        build_tables(args.data_dir, today)
+    if "resumen" in steps:
+        with duckdb.connect(str(args.data_dir / "energia.duckdb"), read_only=True) as con:
+            log.info("Resumen: %d días nuevos o corregidos", update_summary(con, args.output))
 
 
 if __name__ == "__main__":
