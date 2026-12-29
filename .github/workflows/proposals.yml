@@ -1,0 +1,22 @@
+name: Real data check
+
+# The daily cloud task opens "[Avance]" pull requests but cannot reach the Red Eléctrica API.
+# This runs them with real data. It publishes nothing and never merges: a person decides.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  real-data:
+    if: startsWith(github.event.pull_request.title, '[Avance]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - run: uv run python -m energia.daily --output "$RUNNER_TEMP/diario.csv"
+      - run: uv run python -m energia.site --summary "$RUNNER_TEMP/diario.csv" --site-dir "$RUNNER_TEMP/site"
