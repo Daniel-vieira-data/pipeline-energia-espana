@@ -41,3 +41,26 @@ models:
         data_tests:
           - relationships:
               arguments: {to: ref('dim_fecha'), field: fecha}
+
+# Prueba unitaria: ejecuta el SQL del modelo con filas inventadas y compara el resultado.
+unit_tests:
+  - name: las_dos_horas_de_las_02_no_se_juntan
+    description: >
+      El 25 de octubre de 2026 el reloj retrocede y el día tiene 25 horas. Las 02:00 ocurren dos veces:
+      primero con +02:00 (verano) y después con +01:00 (invierno).
+    model: fact_precio_horario
+    given:
+      - input: ref('precios')
+        rows:
+          - {mercado: spot, instante: '2026-10-25 00:00:00+02:00', precio_eur_mwh: 5}
+          - {mercado: spot, instante: '2026-10-25 02:00:00+02:00', precio_eur_mwh: 10}
+          - {mercado: spot, instante: '2026-10-25 02:15:00+02:00', precio_eur_mwh: 30}
+          - {mercado: spot, instante: '2026-10-25 02:00:00+01:00', precio_eur_mwh: 50}
+          - {mercado: spot, instante: '2026-10-25 02:15:00+01:00', precio_eur_mwh: 70}
+          - {mercado: spot, instante: '2026-10-25 23:00:00+01:00', precio_eur_mwh: 90}
+    expect:
+      rows:
+        - {mercado: spot, hora_inicio: '2026-10-25 00:00:00+02:00', fecha: '2026-10-25', precio_eur_mwh: 5}
+        - {mercado: spot, hora_inicio: '2026-10-25 02:00:00+02:00', fecha: '2026-10-25', precio_eur_mwh: 20}
+        - {mercado: spot, hora_inicio: '2026-10-25 02:00:00+01:00', fecha: '2026-10-25', precio_eur_mwh: 60}
+        - {mercado: spot, hora_inicio: '2026-10-25 23:00:00+01:00', fecha: '2026-10-25', precio_eur_mwh: 90}
