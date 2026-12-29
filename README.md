@@ -16,7 +16,7 @@ flowchart LR
     API[API de REE] -->|Python| B[Bronze<br/>JSON original]
     subgraph dbt[dbt build, en una base nueva]
         S[Silver<br/>tablas limpias] --> G[Gold<br/>modelo en estrella]
-        G --> Q{18 pruebas<br/>de datos}
+        G --> Q{Pruebas<br/>de datos}
     end
     B --> S
     Q -->|pasan| C[Sustituye a la base anterior]
@@ -52,6 +52,8 @@ GitHub Actions ejecuta el pipeline dos veces al día y actualiza [resumen/diario
 | 21:17 | Precios del día siguiente |
 
 El commit lo firma `github-actions[bot]` y solo se hace si hay datos nuevos o corregidos y todos los controles pasan. Una celda vacía significa que el dato aún no se ha publicado, no que valga cero.
+
+Si el último día de generación tiene más de 3 días, la ejecución diaria falla y GitHub la marca en rojo. Se conservan el CSV y la página anteriores: tampoco se publican los precios nuevos hasta que vuelva a haber generación reciente.
 
 Después se publica la página con esos datos. Una hora es barata o cara si se aparta más de un 20 % de la media de ese día; es una regla propia, no oficial.
 

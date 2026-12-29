@@ -1,10 +1,12 @@
 """Punto de entrada: descarga los datos y crea las tablas con dbt."""
 
 import argparse
+import json
 import logging
 import os
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 import duckdb
@@ -15,7 +17,7 @@ DBT_DIR = Path(__file__).parents[2] / "dbt"
 log = logging.getLogger("energia")
 
 
-def build_tables(data_dir: Path) -> None:
+def build_tables(data_dir: Path, today: date | None = None) -> None:
     """Crea las tablas con dbt en una base nueva, que solo sustituye a la anterior si todo pasa."""
     database = data_dir.resolve() / "energia.duckdb"
     new = database.with_name("energia_nueva.duckdb")
@@ -28,6 +30,8 @@ def build_tables(data_dir: Path) -> None:
     }
     command = [sys.executable, "-c", "from dbt.cli.main import cli; cli()", "build"]
     command += ["--project-dir", str(DBT_DIR), "--profiles-dir", str(DBT_DIR)]
+    if today:  # activa la prueba de datos viejos
+        command += ["--vars", json.dumps({"hoy": today.isoformat()})]
     subprocess.run(command, check=True, env=env)  # si dbt falla, lanza un error y para aquí
     new.replace(database)
 

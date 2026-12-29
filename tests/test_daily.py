@@ -1,7 +1,7 @@
 """Tests de la ejecución diaria, sin internet."""
 
 import subprocess
-from datetime import date
+from datetime import date, datetime
 
 import duckdb
 import pytest
@@ -31,6 +31,17 @@ def con():
     )
     yield con
     con.close()
+
+
+def fijar_hoy(monkeypatch, day):
+    """Los datos inventados son de 2026-01-01: con el reloj real serían siempre viejos."""
+
+    class Reloj(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(day.year, day.month, day.day, 12, tzinfo=tz)
+
+    monkeypatch.setattr(daily, "datetime", Reloj)
 
 
 def test_el_ultimo_dia_del_mes_pide_tambien_el_siguiente():
@@ -75,6 +86,7 @@ def test_con_datos_malos_no_se_actualiza_nada(raw_dir, tmp_path, monkeypatch):
     monkeypatch.setattr(
         "sys.argv", ["daily", "--data-dir", str(tmp_path), "--output", str(output)]
     )
+    fijar_hoy(monkeypatch, date(2026, 1, 2))
     daily.main()
     before = output.read_bytes(), database.read_bytes()
 
@@ -82,4 +94,26 @@ def test_con_datos_malos_no_se_actualiza_nada(raw_dir, tmp_path, monkeypatch):
         file.write_text(file.read_text(encoding="utf-8").replace("60", "999"), encoding="utf-8")
     with pytest.raises(subprocess.CalledProcessError):
         daily.main()
+    assert (output.read_bytes(), database.read_bytes()) == before
+
+
+def test_con_generacion_de_mas_de_3_dias_no_se_actualiza_nada(
+    raw_dir, tmp_path, monkeypatch, capfd
+):
+    output = tmp_path / "diario.csv"
+    database = tmp_path / "energia.duckdb"
+    monkeypatch.setenv("DBT_USE_COLORS", "false")
+    monkeypatch.setattr(daily, "extract_recent", lambda today, folder: None)  # sin internet
+    monkeypatch.setattr(
+        "sys.argv", ["daily", "--data-dir", str(tmp_path), "--output", str(output)]
+    )
+    fijar_hoy(monkeypatch, date(2026, 1, 4))  # el último día tiene 3 días: todavía vale
+    daily.main()
+    before = output.read_bytes(), database.read_bytes()
+
+    fijar_hoy(monkeypatch, date(2026, 1, 5))  # ya tiene 4
+    capfd.readouterr()
+    with pytest.raises(subprocess.CalledProcessError):
+        daily.main()
+    assert " FAIL 1 generacion_atrasada" in capfd.readouterr().out
     assert (output.read_bytes(), database.read_bytes()) == before

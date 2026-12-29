@@ -11,6 +11,6 @@ Un punto por cambio, de arriba abajo. Un punto está hecho cuando se cumple su c
 
 ## Después
 
-- [ ] **Avisar si los datos son viejos.** Prueba de dbt que falla si el último día de generación tiene más de 3 días.
+- [x] **Avisar si los datos son viejos.** Prueba de dbt que falla si el último día de generación tiene más de 3 días.
 - [ ] **Prueba unitaria de dbt** para el día de 25 horas, con filas inventadas.
 - [ ] **Decisiones en `docs/adr/`**: una por archivo (DuckDB, dbt, guardar el JSON original, sumar en DECIMAL).
