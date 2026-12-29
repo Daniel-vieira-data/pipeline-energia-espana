@@ -74,7 +74,7 @@ Para lanzarlo a mano: `uv run python -m energia.daily` y `uv run python -m energ
 - **Se puede ejecutar varias veces sin duplicar datos.** Cada mes sobrescribe su propio fichero y las tablas se reconstruyen.
 - **dbt para las transformaciones.** Antes, Python ejecutaba varios archivos SQL en un orden escrito a mano. dbt deduce el orden a partir de las referencias entre tablas y guarda las pruebas junto a cada una. El cambio se hizo en paralelo: el SQL anterior se retiró después de comprobar, con 13 meses de datos, que las cuatro tablas gold eran iguales (precios comparados con 6 decimales).
 - **Los datos malos no llegan a gold.** Las tablas se crean en una base nueva, que solo sustituye a la anterior si pasan todas las pruebas de dbt.
-- **Cambio de hora.** En octubre las 02:00 ocurren dos veces y `date_trunc` las unía en una sola hora. Se agrupa por tiempo absoluto, y un control compara las horas de cada día con las que debería tener (23, 24 o 25).
+- **Cambio de hora.** En octubre las 02:00 ocurren dos veces y `date_trunc` las unía en una sola hora. Se agrupa por tiempo absoluto, y un control compara las horas de cada día con las que debería tener (23, 24 o 25). Una prueba unitaria de dbt, con filas inventadas, comprueba que las dos 02:00 siguen separadas.
 - **DuckDB en lugar de Spark.** Son unas decenas de miles de filas: caben en un portátil y un clúster solo añadiría complejidad.
 
 ## Limitaciones
