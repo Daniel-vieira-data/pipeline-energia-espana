@@ -1,0 +1,4 @@
+# Entorno propio de Airflow. Las versiones de todo lo demás las fija la lista oficial de Airflow.
+-c https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.13.txt
+apache-airflow==3.4.1
+pytest==9.2.0

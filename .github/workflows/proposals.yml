@@ -20,3 +20,15 @@ jobs:
       - run: uv sync --locked
       - run: uv run python -m energia.daily --output "$RUNNER_TEMP/diario.csv"
       - run: uv run python -m energia.site --summary "$RUNNER_TEMP/diario.csv" --site-dir "$RUNNER_TEMP/site"
+      - name: Run the whole Airflow DAG
+        if: hashFiles('airflow/requirements.txt') != ''
+        env:
+          AIRFLOW_HOME: ${{ runner.temp }}/airflow_home
+          AIRFLOW__CORE__DAGS_FOLDER: ${{ github.workspace }}/airflow/dags
+          AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+        run: |
+          uv venv "$RUNNER_TEMP/airflow"
+          uv pip install --python "$RUNNER_TEMP/airflow" -r airflow/requirements.txt
+          "$RUNNER_TEMP/airflow/bin/airflow" db migrate
+          "$RUNNER_TEMP/airflow/bin/airflow" dags test energia_diaria
+          test -s site/index.html
