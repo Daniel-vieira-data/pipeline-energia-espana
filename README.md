@@ -77,6 +77,8 @@ Para lanzarlo a mano: `uv run python -m energia.daily` y `uv run python -m energ
 - **Cambio de hora.** En octubre las 02:00 ocurren dos veces y `date_trunc` las unía en una sola hora. Se agrupa por tiempo absoluto, y un control compara las horas de cada día con las que debería tener (23, 24 o 25). Una prueba unitaria de dbt, con filas inventadas, comprueba que las dos 02:00 siguen separadas.
 - **DuckDB en lugar de Spark.** Son unas decenas de miles de filas: caben en un portátil y un clúster solo añadiría complejidad.
 
+Los fallos reales, con su causa y su arreglo: [docs/incidentes.md](docs/incidentes.md).
+
 ## Limitaciones
 
 La ejecución diaria descarga el mes anterior y el actual, y reconstruye las tablas con ellos. El histórico largo solo se conserva resumido por día. GitHub Actions puede empezar con retraso; con más pasos y dependencias, lo siguiente sería un orquestador como Airflow.
