@@ -1,5 +1,6 @@
 """La actualización diaria como DAG: cuatro tareas en orden. Si una falla, las siguientes no empiezan."""
 
+from datetime import timedelta
 from pathlib import Path
 
 import pendulum
@@ -13,6 +14,9 @@ STEPS = {
     "actualizar_resumen": "energia.daily --step resumen",
     "crear_pagina": "energia.site",
 }
+# Solo la descarga depende de algo de fuera (la API), así que solo ella se reintenta.
+# Las demás, con los mismos ficheros, fallarían igual: por ejemplo, las pruebas de datos.
+RETRIES = {"descargar": 3}
 
 with DAG(
     dag_id="energia_diaria",
@@ -25,7 +29,13 @@ with DAG(
     # Cada tarea usa el entorno del proyecto (uv run), no el de Airflow.
     chain(
         *[
-            BashOperator(task_id=name, bash_command=f"uv run python -m {step}", cwd=str(PROJECT))
+            BashOperator(
+                task_id=name,
+                bash_command=f"uv run python -m {step}",
+                cwd=str(PROJECT),
+                retries=RETRIES.get(name, 0),
+                retry_delay=timedelta(minutes=10),
+            )
             for name, step in STEPS.items()
         ]
     )

@@ -16,6 +16,6 @@ Un punto al día, y el viernes queda terminado.
 - [x] **Avisar si los datos son viejos.** Prueba de dbt que falla si el último día de generación tiene más de 3 días.
 - [x] **Prueba unitaria de dbt** para el día de 25 horas, con filas inventadas.
 - [x] **DAG de Airflow** en `airflow/`, con sus propias dependencias fijadas en `airflow/requirements.txt` (incluye pytest) y sus pruebas en `airflow/tests/`, que CI ya ejecuta en un entorno aparte. Tareas: descargar, crear las tablas con dbt, actualizar el resumen y crear la página. Llama al código de `energia` con `uv run`, sin copiarlo. Criterio: una prueba en Linux carga el DAG sin errores y comprueba el orden de las tareas.
-- [ ] Miércoles 30. **Reintentos en el DAG.** La descarga se reintenta si falla la API; las pruebas de datos no, porque repetirlas da el mismo resultado. Criterio: una prueba comprueba los reintentos de cada tarea.
+- [x] Miércoles 30. **Reintentos en el DAG.** La descarga se reintenta si falla la API; las pruebas de datos no, porque repetirlas da el mismo resultado. Criterio: una prueba comprueba los reintentos de cada tarea.
 - [ ] Jueves 31. **Decisiones en `docs/adr/`**: una por archivo (DuckDB, dbt, guardar el JSON original, sumar en DECIMAL).
 - [ ] Viernes 1. **Explicar Airflow en el README**: qué añade frente a GitHub Actions, que sigue siendo lo que ejecuta la actualización diaria, y cómo probar el DAG en local. Cierre: el README cuenta solo lo que está en `main`, sus órdenes funcionan y sus enlaces abren.
