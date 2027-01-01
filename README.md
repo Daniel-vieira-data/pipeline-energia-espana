@@ -9,7 +9,7 @@ Pipeline que descarga los precios de la electricidad y la generación por tecnol
 
 ![Página con el precio de la luz por horas](docs/img/site_top.png)
 
-**Tecnologías:** Python, SQL, dbt, DuckDB, pytest, GitHub Actions, uv
+**Tecnologías:** Python, SQL, dbt, DuckDB, pytest, GitHub Actions, Apache Airflow, uv
 
 ```mermaid
 flowchart LR
@@ -59,6 +59,42 @@ Después se publica la página con esos datos. Una hora es barata o cara si se a
 
 Para lanzarlo a mano: `uv run python -m energia.daily` y `uv run python -m energia.site`.
 
+## Airflow
+
+[Apache Airflow](https://airflow.apache.org/) es un orquestador: un programa que ejecuta tareas en orden y guarda cómo acabó cada una. [airflow/dags/energia_diaria.py](airflow/dags/energia_diaria.py) define la actualización como un DAG (la lista de tareas y su orden): descargar → crear las tablas → actualizar el resumen → crear la página.
+
+**La actualización diaria la sigue ejecutando GitHub Actions.** El DAG no está desplegado en ningún servidor, y no hace commit del CSV ni publica la página. Frente a la ejecución de GitHub Actions, añade:
+
+| | GitHub Actions | DAG de Airflow |
+|---|---|---|
+| Estado y registro | Descargar, crear las tablas y resumir van juntos en un paso; la página, en otro | Cada trabajo es una tarea, con su estado y su registro |
+| Si falla la API | `requests` repite la petición unos segundos; después, la ejecución falla | Además, la tarea de descarga se reintenta hasta 3 veces, con 10 minutos de espera |
+| Horario | En UTC: en verano empieza una hora más tarde | En hora de España todo el año |
+
+El precio es tener una máquina siempre encendida con Airflow. Para una ejecución de este tamaño, GitHub Actions es suficiente.
+
+### Probar el DAG en local
+
+Necesitas Linux (en Windows, [WSL](https://learn.microsoft.com/es-es/windows/wsl/install)). Airflow va en un entorno aparte, fuera del repositorio. Desde la raíz del proyecto:
+
+```bash
+export AIRFLOW_HOME="$HOME/airflow-energia"
+uv venv --python 3.13 "$AIRFLOW_HOME/venv"
+uv pip install --python "$AIRFLOW_HOME/venv" -r airflow/requirements.txt
+"$AIRFLOW_HOME/venv/bin/python" -m pytest airflow/tests
+```
+
+Las pruebas no descargan datos. Para ejecutar el DAG entero, en la misma terminal:
+
+```bash
+export AIRFLOW__CORE__DAGS_FOLDER="$PWD/airflow/dags"
+export AIRFLOW__CORE__LOAD_EXAMPLES=False
+"$AIRFLOW_HOME/venv/bin/airflow" db migrate
+"$AIRFLOW_HOME/venv/bin/airflow" dags test energia_diaria
+```
+
+Esta última orden descarga datos reales y puede cambiar `resumen/diario.csv`. Para descartar ese cambio: `git restore resumen/diario.csv`.
+
 ## Modelo de datos
 
 | Tabla | Una fila por |
@@ -81,4 +117,4 @@ Los fallos reales, con su causa y su arreglo: [docs/incidentes.md](docs/incident
 
 ## Limitaciones
 
-La ejecución diaria descarga el mes anterior y el actual, y reconstruye las tablas con ellos. El histórico largo solo se conserva resumido por día. GitHub Actions puede empezar con retraso; con más pasos y dependencias, lo siguiente sería un orquestador como Airflow.
+La ejecución diaria descarga el mes anterior y el actual, y reconstruye las tablas con ellos. El histórico largo solo se conserva resumido por día. GitHub Actions puede empezar con retraso; el DAG de Airflow está probado, pero no hay un servidor que lo ejecute.
