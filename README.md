@@ -106,7 +106,7 @@ Esta última orden descarga datos reales y puede cambiar `resumen/diario.csv`. P
 
 ## Decisiones técnicas
 
-- **Se guarda el JSON original.** Permite rehacer las transformaciones sin volver a llamar a la API.
+- **Se guarda el JSON original.** Permite rehacer las transformaciones sin volver a llamar a la API, mientras los ficheros sigan en disco. En GitHub Actions no se conservan entre ejecuciones.
 - **Se puede ejecutar varias veces sin duplicar datos.** Cada mes sobrescribe su propio fichero y las tablas se reconstruyen.
 - **dbt para las transformaciones.** Antes, Python ejecutaba varios archivos SQL en un orden escrito a mano. dbt deduce el orden a partir de las referencias entre tablas y guarda las pruebas junto a cada una. El cambio se hizo en paralelo: el SQL anterior se retiró después de comprobar, con 13 meses de datos, que las cuatro tablas gold eran iguales (precios comparados con 6 decimales).
 - **Los datos malos no llegan a gold.** Las tablas se crean en una base nueva, que solo sustituye a la anterior si pasan todas las pruebas de dbt.
